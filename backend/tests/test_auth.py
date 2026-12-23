@@ -176,3 +176,27 @@ def test_logout_clears_cookie(client):
 
     after = client.get("/api/auth/me")
     assert after.status_code == 401
+
+
+def test_authenticate_user_verifies_dummy_hash_for_unknown_email(client, monkeypatch):
+    from app.services import auth_service
+
+    calls: list[tuple[str, str]] = []
+
+    def fake_verify(password: str, password_hash: str) -> tuple[bool, str | None]:
+        calls.append((password, password_hash))
+        return False, None
+
+    monkeypatch.setattr(auth_service, "verify_password", fake_verify)
+
+    with SessionLocal() as db:
+        result = auth_service.authenticate_user(
+            db,
+            email="missing@example.com",
+            password="password123",
+        )
+
+    assert result is None
+    assert len(calls) == 1
+    assert calls[0][0] == "password123"
+    assert calls[0][1].startswith("$argon2")

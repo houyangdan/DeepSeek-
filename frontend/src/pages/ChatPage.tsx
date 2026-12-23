@@ -307,7 +307,10 @@ export function ChatPage() {
                 : message,
             )
           }
-          return current.filter((message) => message.key !== assistantKey)
+          return current.filter(
+            (message) =>
+              !(message.key === assistantKey && message.content === ''),
+          )
         })
         setStreamError(payload.message)
         setStreamingKey(null)
@@ -427,6 +430,15 @@ export function ChatPage() {
         }
       }
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setDeleteTarget(null)
+        clearSession()
+        navigate('/login', {
+          replace: true,
+          state: { from: location.pathname },
+        })
+        return
+      }
       const message =
         error instanceof Error && error.message
           ? error.message

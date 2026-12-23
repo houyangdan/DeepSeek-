@@ -123,4 +123,15 @@ describe('Sidebar', () => {
     renderSidebar({ open: false })
     expect(screen.queryByTestId('sidebar-overlay')).not.toBeInTheDocument()
   })
+
+  it('closes on Escape when open and ignores Escape when closed', () => {
+    const { onClose, unmount } = renderSidebar({ open: true })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    unmount()
+
+    const closed = renderSidebar({ open: false })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(closed.onClose).not.toHaveBeenCalled()
+  })
 })

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { LogOut, Plus, Trash2 } from 'lucide-react'
 
 import type { Conversation, User } from '../../types'
@@ -34,6 +35,19 @@ export function Sidebar({
   onLogout,
 }: SidebarProps) {
   const avatar = user.username.charAt(0).toUpperCase() || '?'
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('[role="dialog"]')) {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [open, onClose])
 
   return (
     <>
