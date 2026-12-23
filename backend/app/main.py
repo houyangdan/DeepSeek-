@@ -5,6 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes.auth import router as auth_router
+from app.api.routes.chat import router as chat_router
+from app.api.routes.conversations import router as conversations_router
 from app.api.routes.meta import router as meta_router
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
@@ -47,6 +49,8 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
     app.include_router(meta_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
+    app.include_router(conversations_router, prefix="/api")
+    app.include_router(chat_router, prefix="/api")
 
     if settings.llm_mode == "mock":
         logger.warning("未配置 DEEPSEEK_API_KEY，聊天将使用演示模式回复")
