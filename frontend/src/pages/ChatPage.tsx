@@ -307,7 +307,10 @@ export function ChatPage() {
                 : message,
             )
           }
-          return current.filter((message) => message.key !== assistantKey)
+          return current.filter(
+            (message) =>
+              !(message.key === assistantKey && message.content === ''),
+          )
         })
         setStreamError(payload.message)
         setStreamingKey(null)

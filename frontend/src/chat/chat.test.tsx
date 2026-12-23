@@ -369,4 +369,29 @@ describe('ChatPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '旧对话' })).toBeInTheDocument()
   })
+
+  it('keeps partial assistant text when the stream errors after deltas', async () => {
+    const user = userEvent.setup()
+    mockedStream.mockImplementation((_input, callbacks) => {
+      callbacks.onMeta(metaFor(CONV7))
+      callbacks.onDelta('部分回复')
+      callbacks.onError({
+        code: 'STREAM_INTERRUPTED',
+        message: '连接中断，回复可能不完整，请重试',
+      })
+      return Promise.resolve()
+    })
+    renderApp(['/'])
+    const textarea = await screen.findByPlaceholderText(
+      '给 DeepSeek 发送消息',
+    )
+
+    await user.type(textarea, '你好{Enter}')
+
+    expect(await screen.findByText('部分回复')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '连接中断，回复可能不完整，请重试',
+    )
+    expect(screen.getAllByTestId('message-assistant')).toHaveLength(1)
+  })
 })
