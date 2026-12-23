@@ -15,7 +15,7 @@ DeepSeek 风格的 AI 聊天 Web 应用：React 前端 + FastAPI 后端 + MySQL 
 | 后端 | FastAPI、同步 SQLAlchemy 2、Alembic、PyMySQL、PyJWT、pwdlib[argon2]、httpx、pydantic-settings |
 | 数据库 | MySQL 8.0（`deepseek_chat`，`utf8mb4` / `utf8mb4_unicode_ci`） |
 | 测试 | 后端 pytest + FastAPI TestClient（SQLite 临时库、假 LLM）；前端 Vitest + React Testing Library + jsdom |
-| 部署形态 | 开发期 Vite 代理 `/api` 到后端；生产建议同站反向代理 |
+| 部署形态 | 开发期 Vite 代理 `/api` 到后端；生产建议同站反向代理；支持 Docker Compose 一键部署（MySQL + FastAPI + Nginx） |
 
 ## 目录结构
 
@@ -33,8 +33,10 @@ DeepSeek 风格的 AI 聊天 Web 应用：React 前端 + FastAPI 后端 + MySQL 
 │   │   └── main.py               # create_app：CORS、Origin 校验、异常处理、路由注册
 │   ├── tests/                    # pytest 测试
 │   ├── requirements.txt / requirements-dev.txt
+│   ├── Dockerfile / docker-entrypoint.sh
 │   └── .env.example
 ├── frontend/
+│   ├── Dockerfile / nginx.conf
 │   ├── src/
 │   │   ├── api/                  # API 客户端、SSE 解析、auth/chat 接口
 │   │   ├── auth/                 # AuthContext、路由守卫、safeRedirect
@@ -46,6 +48,8 @@ DeepSeek 风格的 AI 聊天 Web 应用：React 前端 + FastAPI 后端 + MySQL 
 │   ├── vite.config.ts / vitest.config.ts
 │   └── .env.example
 ├── docs/superpowers/             # 规格设计与实现计划
+├── docker-compose.yml            # Docker Compose 编排（db + backend + web）
+├── .env.example                  # Docker 部署环境变量示例
 ├── CLAUDE.md
 └── README.md
 ```
@@ -230,6 +234,65 @@ npm run build
   - 不做消息级本地缓存，页面刷新后以服务端数据为准。
   - 本机 MySQL 8.0.12 不强制执行 `CHECK` 约束（MySQL 8.0.16 才支持），`messages.role` 的合法取值由应用层保证；迁移文件中保留了 `ck_messages_role` 声明，在 SQLite 测试及升级后的 MySQL 中生效。
   - 真实 DeepSeek Key 调用与人工浏览器视觉检查尚未执行（见上方说明）。
+
+## Docker 部署
+
+需要本机已安装并启动 Docker（含 Docker Compose v2+）。部署形态为 MySQL 8.0 + FastAPI + Nginx 三容器，只对外暴露 `web` 一个端口（默认 `8080`），同站访问，无需额外配置 CORS。
+
+### 1. 准备环境变量（仅首次）
+
+```bash
+cp .env.example .env
+```
+
+编辑仓库根目录 `.env`：
+
+- 修改 `MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD` 为强密码（`MYSQL_PASSWORD` 请只用 URL 安全字符，避免 `@ : / ? # %`，它会被拼进 `DATABASE_URL`）。
+- 生成并填入 `JWT_SECRET_KEY`（至少 32 字符）：
+
+  ```bash
+  python -c "import secrets; print(secrets.token_hex(32))"
+  ```
+
+- 可选：填入 `DEEPSEEK_API_KEY` 接入真实模型；留空则使用 mock 演示模式。
+- 如修改 `APP_PORT`，务必同步修改 `FRONTEND_ORIGINS`（例如 `APP_PORT=9000` 时改为 `http://localhost:9000,http://127.0.0.1:9000`），否则 POST 请求会返回 403 `FORBIDDEN_ORIGIN`。
+
+> 根目录 `.env` 已被 `.gitignore` 忽略，不会被提交；`backend/.env` 仅用于本地开发，Docker 部署不读取它。
+
+### 2. 启动
+
+```bash
+docker compose up -d --build
+```
+
+首次启动会拉取 `mysql:8.0`、`python:3.13-slim`、`node:24-alpine`、`nginx:stable-alpine` 并构建镜像。`db` 健康后 `backend` 自动执行 `alembic upgrade head` 并启动 uvicorn，`backend` 健康后启动 `web`。启动完成后访问：
+
+- 应用：http://localhost:8080
+- 健康检查：`curl http://localhost:8080/api/health`，期望返回 `{"status":"ok"}`
+
+### 3. 常用运维命令
+
+```bash
+docker compose ps                 # 查看服务与健康状态
+docker compose logs -f backend    # 查看后端日志（web / db 同理）
+docker compose up -d --build      # 更新代码后重新构建并启动
+docker compose restart            # 重启（保留数据）
+docker compose down               # 停止并移除容器，保留 MySQL 数据卷
+docker compose down -v            # 停止并删除数据卷（清空数据库，慎用）
+```
+
+MySQL 数据保存在命名卷 `mysql_data` 中，`docker compose down` 不会删除数据；仅 `down -v` 会清空。
+
+### 4. HTTPS / 域名
+
+默认提供 HTTP 单端口。生产环境请由宿主机反向代理（Nginx/Caddy）或云负载均衡终止 TLS 后转发到本 Compose 的 `web` 端口，并在根 `.env` 中设置：
+
+```dotenv
+COOKIE_SECURE=true
+FRONTEND_ORIGINS=https://你的域名
+```
+
+修改后执行 `docker compose up -d` 使配置生效。注意 `COOKIE_SECURE=true` 时通过纯 HTTP 访问浏览器不会保存登录 Cookie。若本机访问 Docker Hub 需要代理，请先在 Docker Desktop 中配置代理后再构建/拉取镜像。
 
 ## 生产部署提示
 
