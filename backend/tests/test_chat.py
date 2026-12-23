@@ -2,13 +2,15 @@ import json
 import logging
 
 import pytest
+from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from app.api.routes import chat as chat_routes
-from app.db.session import SessionLocal
+from app.db.session import SessionLocal, engine
 from app.main import app
 from app.models import Conversation, Message, User
+from app.schemas.chat import ChatRequest
 from app.services.chat_service import build_llm_context
 from app.services.llm import LLMError
 from tests.conftest import register_user
@@ -380,3 +382,24 @@ def test_chat_mock_mode_end_to_end(client):
     listed = client.get("/api/conversations")
     assert listed.status_code == 200
     assert listed.json()["items"][0]["title"] == "测试演示模式"
+
+
+def test_chat_releases_request_db_session_before_streaming(client, monkeypatch):
+    assert register_user(client).status_code == 201
+    monkeypatch.setattr(chat_routes, "stream_chat", lambda messages: iter(["ok"]))
+
+    baseline = engine.pool.checkedout()
+    db = SessionLocal()
+    try:
+        user = db.scalar(select(User))
+        assert user is not None
+        response = chat_routes.chat(
+            payload=ChatRequest(conversation_id=None, content="你好"),
+            current_user=user,
+            db=db,
+        )
+        assert isinstance(response, StreamingResponse)
+        assert db.in_transaction() is False
+        assert engine.pool.checkedout() == baseline
+    finally:
+        db.close()

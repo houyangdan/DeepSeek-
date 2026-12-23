@@ -124,6 +124,7 @@ def chat(
         payload.conversation_id,
         payload.content,
     )
+    conversation_id = conversation.id
     meta_payload = {
         "conversation": ConversationOut.model_validate(conversation).model_dump(
             mode="json"
@@ -132,9 +133,11 @@ def chat(
             mode="json"
         ),
     }
+    # 流式响应会持续较长时间，提前释放请求级连接，避免占用连接池
+    db.close()
     return StreamingResponse(
         stream_chat_response(
-            conversation_id=conversation.id,
+            conversation_id=conversation_id,
             meta_payload=meta_payload,
             llm_messages=llm_messages,
         ),
