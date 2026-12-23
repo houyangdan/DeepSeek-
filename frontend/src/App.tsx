@@ -1,11 +1,39 @@
-import { BrandMark } from './components/BrandMark'
+import { BrowserRouter, Route, Routes } from 'react-router'
+
+import { AuthProvider } from './auth/AuthContext'
+import { ProtectedRoute } from './auth/ProtectedRoute'
+import { PublicOnlyRoute } from './auth/PublicOnlyRoute'
+import { ToastProvider } from './components/ui/Toast'
+import { ChatPage } from './pages/ChatPage'
+import { LoginPage } from './pages/LoginPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { RegisterPage } from './pages/RegisterPage'
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<PublicOnlyRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+      <Route element={<ProtectedRoute />}>
+        <Route path="/" element={<ChatPage />} />
+        <Route path="/c/:conversationId" element={<ChatPage />} />
+      </Route>
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  )
+}
 
 function App() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-white text-gray-900">
-      <BrandMark size={56} />
-      <h1 className="text-2xl font-semibold">DeepSeek</h1>
-    </main>
+    <BrowserRouter>
+      <AuthProvider>
+        <ToastProvider>
+          <AppRoutes />
+        </ToastProvider>
+      </AuthProvider>
+    </BrowserRouter>
   )
 }
 
