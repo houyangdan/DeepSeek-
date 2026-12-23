@@ -6,6 +6,8 @@ from app.core.errors import AppError
 from app.core.security import hash_password, verify_password
 from app.models import User
 
+_DUMMY_PASSWORD_HASH = hash_password("dummy-password-for-timing-equalization")
+
 
 def _normalize_email(email: str) -> str:
     return email.strip().lower()
@@ -55,6 +57,8 @@ def authenticate_user(db: Session, *, email: str, password: str) -> User | None:
     normalized_email = _normalize_email(email)
     user = db.scalar(select(User).where(User.email == normalized_email))
     if user is None:
+        # 对不存在的账号也执行一次密码校验，避免通过响应耗时枚举邮箱
+        verify_password(password, _DUMMY_PASSWORD_HASH)
         return None
 
     ok, new_hash = verify_password(password, user.password_hash)
