@@ -10,7 +10,7 @@ const SUGGESTIONS = [
   {
     icon: Code2,
     label: '编程',
-    summary: '写一个判断回文的 Python 函数',
+    summary: '帮我写一个判断字符串是否为回文的 Python 函数',
     prompt: '帮我写一个 Python 函数，判断字符串是否为回文',
   },
   {
