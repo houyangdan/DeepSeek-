@@ -430,6 +430,15 @@ export function ChatPage() {
         }
       }
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setDeleteTarget(null)
+        clearSession()
+        navigate('/login', {
+          replace: true,
+          state: { from: location.pathname },
+        })
+        return
+      }
       const message =
         error instanceof Error && error.message
           ? error.message

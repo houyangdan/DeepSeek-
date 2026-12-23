@@ -394,4 +394,25 @@ describe('ChatPage', () => {
     )
     expect(screen.getAllByTestId('message-assistant')).toHaveLength(1)
   })
+
+  it('clears the session and redirects to login when deletion returns 401', async () => {
+    const user = userEvent.setup()
+    mockedList.mockResolvedValue([CONV5])
+    mockedGet.mockResolvedValue(CONV5_DETAIL)
+    mockedDelete.mockRejectedValue(
+      new ApiError(401, 'NOT_AUTHENTICATED', '请先登录或登录已过期'),
+    )
+    renderApp(['/c/5'])
+
+    await user.click(
+      await screen.findByRole('button', { name: '删除对话：旧对话' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: '删除' }))
+
+    expect(
+      await screen.findByRole('heading', { name: '欢迎回来' }),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/login')
+  })
 })
