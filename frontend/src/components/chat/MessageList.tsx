@@ -19,7 +19,7 @@ export function MessageList({
 }: MessageListProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const atBottomRef = useRef(true)
-  const previousLastKeyRef = useRef<string | null>(null)
+  const previousLastUserKeyRef = useRef<string | null>(null)
   const [showScrollButton, setShowScrollButton] = useState(false)
 
   const scrollToBottom = () => {
@@ -48,10 +48,13 @@ export function MessageList({
     if (!element) {
       return
     }
-    const last = messages[messages.length - 1]
+    const lastUserMessage = [...messages]
+      .reverse()
+      .find((message) => message.role === 'user')
+    const lastUserKey = lastUserMessage?.key ?? null
     const isNewUserMessage =
-      last?.role === 'user' && last.key !== previousLastKeyRef.current
-    previousLastKeyRef.current = last?.key ?? null
+      lastUserKey !== null && lastUserKey !== previousLastUserKeyRef.current
+    previousLastUserKeyRef.current = lastUserKey
 
     if (atBottomRef.current || isNewUserMessage) {
       element.scrollTop = element.scrollHeight
