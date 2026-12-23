@@ -26,3 +26,16 @@ def client():
     Base.metadata.create_all(engine)
     with TestClient(app) as test_client:
         yield test_client
+
+
+def register_user(
+    client: TestClient,
+    *,
+    username: str = "Alice",
+    email: str = "alice@example.com",
+    password: str = "password123",
+):
+    return client.post(
+        "/api/auth/register",
+        json={"username": username, "email": email, "password": password},
+    )
